@@ -1,0 +1,255 @@
+/*
+ * 文件名: style.css
+ * 作用: 应用的全局样式表。
+ * 基础逻辑:
+ *   1. 定义设计系统：包含浅色/深色模式的颜色变量。
+ *   2. 布局配置：主页面（Reminder View）居中显示时钟，控制台（Console View）为列表管理界面。
+ *   3. 响应式与美化：包含微动效、圆角、阴影等现代 UI 元素。
+ */
+
+:root {
+  /* 基础/浅色模式颜色 */
+  --bg-main: #ffffff;
+  --bg-card: #f9f9f9;
+  --text-primary: #333333;
+  --text-secondary: #666666;
+  --accent: #0078D7;
+  --danger: #d13438;
+  --border: #e0e0e0;
+  --hover-bg: #f0f0f0;
+  --shadow: rgba(0,0,0,0.1);
+  --btn-primary-text: #ffffff;
+}
+
+/* 深色模式适配 */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg-main: #181818;
+    --bg-card: #252525;
+    --text-primary: #ffffff;
+    --text-secondary: #aaaaaa;
+    --accent: #4CC2FF;
+    --danger: #ff4d4d;
+    --border: #444444;
+    --hover-bg: #333333;
+    --shadow: rgba(0,0,0,0.5);
+    --btn-primary-text: #000000;
+  }
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-user-select: none; /* 防止桌面应用出现文字选中效果 */
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  background-color: var(--bg-main);
+  color: var(--text-primary);
+  height: 100vh;
+  overflow: hidden; /* 隐藏浏览器滚动条 */
+  display: flex;
+  flex-direction: column;
+}
+
+.container {
+  height: 100%;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 顶部标题栏 */
+.header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+  font-weight: bold;
+  color: var(--text-secondary);
+  margin-bottom: 16px;
+}
+
+/* --- 提醒视图 (Reminder View) --- */
+#reminder-view {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.clock-container {
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+#clock-time {
+  font-size: 4rem;
+  font-weight: bold;
+  font-family: 'Consolas', monospace;
+  color: var(--accent);
+  line-height: 1.2;
+}
+
+#clock-date {
+  font-size: 1rem;
+  color: var(--text-secondary);
+}
+
+/* 消息提醒卡片 */
+#message-container {
+  width: 100%;
+  max-width: 380px;
+  max-height: 70vh;
+  overflow-y: auto;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 20px;
+  text-align: center;
+  box-shadow: 0 4px 12px var(--shadow);
+  display: none; 
+}
+
+/* 消息卡片的滚动条美化 */
+#message-container::-webkit-scrollbar {
+  width: 6px;
+}
+#message-container::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 3px;
+}
+
+#message-container.active {
+  display: block; 
+}
+
+#message {
+  font-size: 1.1rem;
+  margin: 0 0 20px 0;
+  line-height: 1.4;
+  color: var(--text-primary);
+  white-space: pre-wrap; /* 关键：保留换行符 */
+  word-break: break-all;
+  text-align: left;
+}
+
+/* --- 通用按钮组件 --- */
+.btn {
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  padding: 8px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: bold;
+  transition: background-color 0.1s, border-color 0.1s;
+}
+
+.btn:hover {
+  background-color: var(--hover-bg);
+}
+
+.btn-primary {
+  background-color: var(--accent);
+  color: var(--btn-primary-text);
+  border: 1px solid var(--accent);
+}
+
+.btn-primary:hover {
+  filter: brightness(1.1);
+  background-color: var(--accent);
+}
+
+.btn-danger {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.btn-danger:hover {
+  background-color: var(--danger);
+  color: #fff;
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+
+/* --- 控制台视图 (Console View) --- */
+.console-content {
+  flex: 1;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.add-event-form {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+input {
+  background-color: var(--bg-main);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  padding: 8px 12px;
+  border-radius: 4px;
+  outline: none;
+  font-size: 0.9rem;
+}
+
+input:focus {
+  border-color: var(--accent);
+}
+
+input[type="time"] {
+  width: 110px;
+}
+
+.event-list {
+  flex: 1;
+  overflow-y: auto;
+}
+
+/* 列表滚动条美化 */
+.event-list::-webkit-scrollbar {
+  width: 6px;
+}
+.event-list::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 3px;
+}
+
+.event-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.event-item:last-child {
+  border-bottom: none;
+}
+
+.event-time { 
+  color: var(--accent); 
+  font-weight: bold; 
+  font-size: 0.9rem;
+}
+
+.event-msg {
+  font-size: 0.9rem;
+  color: var(--text-primary);
+}

@@ -1,0 +1,234 @@
+<!--
+  文件名: index.html
+  作用: 应用的前端主界面。
+  基础逻辑:
+    1. 提醒视图 (Reminder View)：显示当前时间，并在任务触发时显示大卡片。
+    2. 控制台视图 (Console View)：管理任务列表（添加、删除、测试）。
+    3. 核心逻辑：
+       - 自动适配环境：如果是 Tauri 环境则使用 window.__TAURI__，如果是 Web 环境则使用 fetch 调用后端 API。
+       - 实时时钟刷新。
+       - 监听后台 Rust 发送的 'show-event' 事件并弹出提醒。
+-->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>claw_with_crond</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container">
+    <!-- 提醒视图：默认页面，显示时钟 -->
+    <div id="reminder-view">
+      <div class="clock-container">
+        <div id="clock-time">00:00:00</div>
+        <div id="clock-date">加载中...</div>
+      </div>
+
+      <!-- 消息卡片：默认隐藏，有任务触发时显示 -->
+      <div id="message-container">
+        <p id="message"></p>
+        <div class="actions">
+          <button id="show-console-btn" class="btn">
+            进入控制台
+          </button>
+          <button id="close-btn" class="btn btn-primary">
+            明白
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 控制台视图：管理任务，点击“进入控制台”后切换到此页面 -->
+    <div id="console-view" style="display: none; height: 100%; flex-direction: column;">
+      <div class="header">⚙️ claw_with_crond 控制台</div>
+      <div class="console-content">
+        <!-- 任务添加表单 -->
+        <div class="add-event-form">
+          <input type="time" id="new-time" step="1" required />
+          <input type="text" id="new-message" placeholder="提醒内容 或 #cmd [命令]" style="flex:1" required />
+          <button id="add-btn" class="btn btn-primary">添加</button>
+        </div>
+        <!-- 动态生成的任务列表 -->
+        <div class="event-list" id="event-list"></div>
+      </div>
+      <div class="actions" style="margin-top: 16px;">
+        <button id="back-btn" class="btn" style="width: 100%;">返回主页</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 检测是否运行在 Tauri 环境下
+    const isNative = !!window.__TAURI__;
+    
+    // --- 通信封装层 ---
+    // 根据环境自动选择调用 Tauri IPC 还是 HTTP API
+    const invoke = isNative ? window.__TAURI__.core.invoke : async (cmd, args) => {
+        let url = '/api/' + cmd;
+        let options = { 
+            method: cmd.includes('get') ? 'GET' : 'POST', 
+            headers: { 'Content-Type': 'application/json' } 
+        };
+        if (args) options.body = JSON.stringify(args);
+        try {
+            let res = await fetch(url, options);
+            if (!res.ok) throw new Error(await res.text());
+            return res.headers.get('content-type')?.includes('json') ? await res.json() : await res.text();
+        } catch (e) {
+            console.error("API Error:", e);
+            throw e;
+        }
+    };
+
+    // 订阅后台事件
+    const listen = isNative ? window.__TAURI__.event.listen : (evt, cb) => {
+        console.log("Mock listening: " + evt);
+    };
+    
+    const appWindow = isNative ? window.__TAURI__.window.getCurrentWindow() : null;
+
+    // --- 时钟逻辑 ---
+    function updateClock() {
+        const now = new Date();
+        const timeEl = document.getElementById('clock-time');
+        const dateEl = document.getElementById('clock-date');
+        
+        if (timeEl) timeEl.textContent = now.toLocaleTimeString('zh-CN', { hour12: false });
+        if (dateEl) {
+            dateEl.textContent = now.toLocaleDateString('zh-CN', { 
+                weekday: 'long', 
+                year: 'numeric',
+                month: 'long', 
+                day: 'numeric' 
+            });
+        }
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    // --- 页面导航逻辑 ---
+    const reminderView = document.getElementById('reminder-view');
+    const consoleView = document.getElementById('console-view');
+    const msgContainer = document.getElementById('message-container');
+    const messageEl = document.getElementById('message');
+
+    function showReminder() {
+        reminderView.style.display = 'flex';
+        consoleView.style.display = 'none';
+    }
+
+    function showConsole() {
+        reminderView.style.display = 'none';
+        consoleView.style.display = 'flex';
+        loadEvents(); // 切换时加载最新任务
+    }
+
+    document.getElementById('show-console-btn').addEventListener('click', showConsole);
+    document.getElementById('back-btn').addEventListener('click', showReminder);
+
+    // 快捷方式：双击时钟区域也可进入控制台
+    document.querySelector('.clock-container').addEventListener('dblclick', showConsole);
+
+    // --- 任务触发与显示 ---
+    document.getElementById('close-btn').addEventListener('click', () => {
+        msgContainer.classList.remove('active');
+        messageEl.textContent = ''; 
+    });
+
+    // 核心：监听来自 Rust 的弹窗指令
+    listen('show-event', (event) => {
+        const payload = typeof event.payload === 'string' ? event.payload : JSON.stringify(event.payload);
+        messageEl.textContent = payload;
+        msgContainer.classList.add('active'); // 显示卡片
+        showReminder(); // 强制跳回主时钟页面以查看提醒
+        
+        // 确保窗口从后台弹出
+        if (appWindow) {
+            appWindow.unminimize();
+            appWindow.show();
+            appWindow.setFocus();
+        }
+    });
+
+    // 监听托盘快捷操作事件
+    listen('switch-to-reminder', showReminder);
+    listen('switch-to-console', showConsole);
+
+    // --- 任务管理逻辑 ---
+
+    // 添加任务
+    document.getElementById('add-btn').addEventListener('click', async () => {
+        const timeInput = document.getElementById('new-time');
+        const msgInput = document.getElementById('new-message');
+        let timeVal = timeInput.value;
+        const msgVal = msgInput.value.trim();
+
+        if (timeVal && msgVal) {
+            // 确保包含秒位 00
+            if (timeVal.split(':').length === 2) timeVal += ':00';
+            try {
+                await invoke('add_event', { time: timeVal, message: msgVal });
+                timeInput.value = '';
+                msgInput.value = '';
+                loadEvents();
+            } catch (e) {
+                alert("添加失败: " + e);
+            }
+        } else {
+            alert("请填写完整信息");
+        }
+    });
+
+    // 从后台加载任务列表
+    async function loadEvents() {
+        try {
+            const events = await invoke('get_events');
+            const list = document.getElementById('event-list');
+            list.innerHTML = '';
+            events.forEach((ev, index) => {
+                const item = document.createElement('div');
+                item.className = 'event-item';
+                
+                // 转义特殊字符防止 XSS 或单引号截断
+                const safeMsg = ev.message.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                
+                item.innerHTML = `
+                    <div class="event-info">
+                        <span class="event-time">${ev.time}</span>
+                        <span class="event-msg">${ev.message}</span>
+                    </div>
+                    <div class="event-actions">
+                        <button class="btn" style="color: var(--accent); border-color: var(--accent); padding: 6px 12px;" onclick="testEv('${safeMsg}')">测试</button>
+                        <button class="btn btn-danger" style="padding: 6px 12px;" onclick="deleteEv(${index})">删除</button>
+                    </div>
+                `;
+                list.appendChild(item);
+            });
+        } catch (e) {
+            console.error("Failed to load events", e);
+        }
+    }
+
+    // 手动触发测试
+    window.testEv = async (message) => {
+        try {
+            await invoke('test_event', { message });
+        } catch (e) {
+            alert("测试执行失败");
+        }
+    };
+
+    // 删除任务
+    window.deleteEv = async (index) => {
+        try {
+            await invoke('delete_event', { index });
+            loadEvents();
+        } catch (e) {
+            alert("删除失败");
+        }
+    };
+  </script>
+</body>
+</html>

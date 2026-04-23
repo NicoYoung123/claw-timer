@@ -1,0 +1,31 @@
+# Compiled binaries
+/target/
+/src-tauri/target/
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Tauri specific
+/src-tauri/gen/
+/src-tauri/binaries/
+
+# Logs
+logs/
+*.log
+
+# Frontend (if handled by npm/yarn in future)
+node_modules/
+dist/
+.env
+
+# Internal Dev Docs
+DEV_README.md
+todolist.md
+walkthrough.md
